@@ -14,7 +14,7 @@ type DadosCandidato = {
   nome_completo?: string | null;
   nome_urna?: string | null;
   nome_social?: string | null;
-  data_nascimento?: string | null;
+  idade?: number | null;
   genero?: string | null;
   cor_raca?: string | null;
   cargo?: string | null;
@@ -36,21 +36,6 @@ function eValido(valor: unknown): boolean {
   if (valor === null || valor === undefined) return false;
   const str = String(valor).trim().toUpperCase();
   return str !== '' && str !== '#NULO' && str !== '#NULO#' && str !== 'NULO' && str !== '#NE#';
-}
-
-function calcularIdade(dataNascimento: string | null | undefined): number | null {
-  if (!eValido(dataNascimento)) return null;
-  const nascimento = new Date(dataNascimento!);
-  if (isNaN(nascimento.getTime())) return null;
-
-  const hoje = new Date();
-  let idade = hoje.getFullYear() - nascimento.getFullYear();
-  const mes = hoje.getMonth() - nascimento.getMonth();
-
-  if (mes < 0 || (mes === 0 && hoje.getDate() < nascimento.getDate())) {
-    idade--;
-  }
-  return idade;
 }
 
 function formatarGenero(genero: string | null | undefined): string | null {
@@ -127,10 +112,8 @@ export default function Perfil({ params }: { params: Promise<{ id: string }> }) 
         const perfilIdParaConsulta = candData.perfil_id || candData.id || resolvedParams.id;
 
         const { data: perfilSupabase, error } = await supabase
-          .from('perfis_candidatos')
-          .select('nome_completo, elo_score, matches_count, genero, cor_raca, data_nascimento, nome_social')
-          .eq('id', perfilIdParaConsulta)
-          .maybeSingle();
+          .rpc('get_perfil_publico', { perfil: perfilIdParaConsulta })
+          .maybeSingle<DadosCandidato>();
 
         if (cancelled) return;
         if (error) {
@@ -145,7 +128,7 @@ export default function Perfil({ params }: { params: Promise<{ id: string }> }) 
                   matches_count: perfilSupabase.matches_count ?? prev.matches_count ?? 0,
                   genero: perfilSupabase.genero ?? prev.genero,
                   cor_raca: perfilSupabase.cor_raca ?? prev.cor_raca,
-                  data_nascimento: perfilSupabase.data_nascimento ?? prev.data_nascimento,
+                  idade: perfilSupabase.idade ?? prev.idade,
                   nome_social: perfilSupabase.nome_social ?? prev.nome_social,
                 }
               : null
@@ -186,7 +169,7 @@ export default function Perfil({ params }: { params: Promise<{ id: string }> }) 
 
   const candAtual = historicoCandidaturas[0] || candidato;
   const anoReferencia = candAtual?.ano_eleicao || candidato?.ano_eleicao || 'Não informada';
-  const idade = calcularIdade(candidato.data_nascimento);
+  const idade = candidato.idade ?? null;
   const nrCandidatoAtual = candAtual.nr_candidato || candidato.nr_candidato;
 
   const nomeExibicao = eValido(candidato.nome_completo) 

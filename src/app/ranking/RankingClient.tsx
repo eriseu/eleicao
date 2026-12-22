@@ -131,9 +131,6 @@ function RankingContent() {
       return [{
         id: perfil.id,
         nome_completo: perfil.nome_completo,
-        cpf: perfil.cpf,
-        titulo_eleitoral: perfil.titulo_eleitoral,
-        created_at: perfil.created_at,
         elo_score: perfil.elo_score ?? 1200,
         matches_count: perfil.matches_count ?? 0,
         nome_urna: candidaturaPrincipal.nome_urna || perfil.nome_completo,
@@ -149,7 +146,6 @@ function RankingContent() {
           ...candidaturaPrincipal,
           foto: fotoFinal,
           perfil_id: perfil.id,
-          created_at: perfil.created_at,
           sq_candidato: candidaturaPrincipal.sq_candidato,
         },
       }];
@@ -177,7 +173,7 @@ function RankingContent() {
 
       let actualPage = currentPage;
       if (targetHighlightId && perfilIdsVps.includes(targetHighlightId)) {
-        const { data: allRankedIds, error: allRankedIdsError } = await supabase.rpc('get_ranking_paginado', {
+        const { data: allRankedIds, error: allRankedIdsError } = await supabase.rpc('get_ranking_publico', {
           ids: perfilIdsVps,
           limite: perfilIdsVps.length,
           deslocamento: 0
@@ -194,7 +190,7 @@ function RankingContent() {
       }
 
       const from = actualPage * ITEMS_PER_PAGE;
-      const { data, error } = await supabase.rpc('get_ranking_paginado', {
+      const { data, error } = await supabase.rpc('get_ranking_publico', {
         ids: perfilIdsVps,
         limite: ITEMS_PER_PAGE,
         deslocamento: from

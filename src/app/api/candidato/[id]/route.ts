@@ -7,7 +7,6 @@ import type { Candidatura } from '@/types';
 type Perfil = {
   id?: string;
   nome_completo?: string | null;
-  cpf?: string | null;
   elo_score?: number | null;
   matches_count?: number | null;
 };
@@ -67,7 +66,7 @@ export async function GET(
     if (!perfil) {
       const { data: perfilSupabase, error: perfilSupabaseError } = await supabase
         .from('perfis_candidatos')
-        .select('id, nome_completo, cpf, elo_score, matches_count')
+        .select('id, nome_completo, elo_score, matches_count')
         .eq('id', id)
         .maybeSingle();
 
@@ -96,7 +95,6 @@ export async function GET(
     const candidato = {
       id: perfil?.id || candidaturaMaisRecente?.perfil_id || id,
       nome_completo: perfil?.nome_completo || candidaturaMaisRecente?.nome_urna || 'Candidato',
-      cpf: perfil?.cpf || null,
       elo_score: perfil?.elo_score ?? 1200,
       matches_count: perfil?.matches_count ?? 0,
       ano_eleicao: candidaturaMaisRecente?.ano_eleicao || null,

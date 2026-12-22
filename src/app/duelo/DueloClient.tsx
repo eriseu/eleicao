@@ -188,9 +188,6 @@ export default function DueloClient() {
       return [{
         id: perfil.id,
         nome_completo: perfil.nome_completo,
-        cpf: perfil.cpf,
-        titulo_eleitoral: perfil.titulo_eleitoral,
-        created_at: perfil.created_at,
         elo_score: perfil.elo_score ?? 1200,
         matches_count: perfil.matches_count ?? 0,
         nome_urna: candidaturaAlvo.nome_urna || perfil.nome_completo,
@@ -206,7 +203,6 @@ export default function DueloClient() {
           ...candidaturaAlvo,
           foto: fotoFinal,
           perfil_id: perfil.id,
-          created_at: perfil.created_at,
           sq_candidato: Number(candidaturaAlvo.sq_candidato) || 0,
         },
       }];

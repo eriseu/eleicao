@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation'; // <-- Importado para redirecionamento no Client Component
-import { supabase } from '@/lib/supabaseClient';
 import CandidateImage from '@/components/ui/CandidateImage';
 import Link from 'next/link';
 
@@ -106,34 +105,6 @@ export default function Perfil({ params }: { params: Promise<{ id: string }> }) 
 
         setCandidato(candidatoBase);
         setLoading(false);
-
-        // 2. Consulta dados no Supabase
-        setLoadingStats(true);
-        const perfilIdParaConsulta = candData.perfil_id || candData.id || resolvedParams.id;
-
-        const { data: perfilSupabase, error } = await supabase
-          .rpc('get_perfil_publico', { perfil: perfilIdParaConsulta })
-          .maybeSingle<DadosCandidato>();
-
-        if (cancelled) return;
-        if (error) {
-          console.error('Erro ao consultar Supabase:', error);
-        } else if (perfilSupabase) {
-          setCandidato((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  nome_completo: perfilSupabase.nome_completo || prev.nome_completo,
-                  elo_score: perfilSupabase.elo_score ?? prev.elo_score ?? 1200,
-                  matches_count: perfilSupabase.matches_count ?? prev.matches_count ?? 0,
-                  genero: perfilSupabase.genero ?? prev.genero,
-                  cor_raca: perfilSupabase.cor_raca ?? prev.cor_raca,
-                  idade: perfilSupabase.idade ?? prev.idade,
-                  nome_social: perfilSupabase.nome_social ?? prev.nome_social,
-                }
-              : null
-          );
-        }
       } catch (err) {
         if (cancelled) return;
         console.error('Erro ao carregar perfil:', err);

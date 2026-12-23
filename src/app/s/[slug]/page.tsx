@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { decodeShortLinkTarget } from '@/lib/shortLink';
 import { buildDuelOgImageUrl } from '@/lib/duelOgImage';
-import { supabase } from '@/lib/supabaseClient';
+import { buscarPerfil } from '@/lib/banco';
 import { getSiteUrl } from '@/lib/seo';
 import { generateMetadata as rankingMetadata } from '@/app/ranking/page';
 import { generateMetadata as candidateMetadata } from '@/app/candidato/[id]/layout';
@@ -60,12 +60,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (resolved.type === 'duelo' && resolved.c1 && resolved.c2) {
     try {
-      const { data, error } = await supabase
-        .from('perfis_candidatos')
-        .select('id, nome_completo')
-        .in('id', [resolved.c1, resolved.c2]);
+      const data = (await Promise.all([buscarPerfil(resolved.c1), buscarPerfil(resolved.c2)])).filter((c) => c !== null);
 
-      if (!error && data && data.length > 0) {
+      if (data.length > 0) {
         const byId = new Map(data.map((c) => [c.id, c]));
         const first = byId.get(resolved.c1);
         const second = byId.get(resolved.c2);

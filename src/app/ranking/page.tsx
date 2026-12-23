@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import RankingClient from './RankingClient';
 import { AVAILABLE_UFS } from '@/constants/elections';
-import { supabase } from '@/lib/supabaseClient';
+import { buscarPerfil } from '@/lib/banco';
 import { socialMetadata } from '@/lib/socialMetadata';
 import { getStateNameFromUf } from '@/lib/municipioOptions';
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ searchParams }: RankingPageProps): Prom
   
   if (highlight) {
     try {
-      const { data } = await supabase.from('perfis_candidatos').select('nome_completo').eq('id', highlight).maybeSingle();
+      const data = await buscarPerfil(highlight);
       if (data) {
         title = `${data.nome_completo} no ranking de ${scope}`;
         params.set('highlight', highlight);

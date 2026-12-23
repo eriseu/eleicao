@@ -5,7 +5,7 @@
 import { getVpsApiUrl } from '@/lib/vpsUrl';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient';
+import { CARGOS_POR_ESCOPO, RANKING_POR_PAGINA } from '@/constants/cargos';
 import { fetchCandidaturasFromVPS } from '@/lib/vpsClient';
 import { Candidato } from '@/types';
 import CandidateImage from '@/components/ui/CandidateImage';
@@ -19,25 +19,6 @@ function eValido(valor: any): boolean {
   const str = String(valor).trim().toUpperCase();
   return str !== '' && str !== '#NULO' && str !== '#NULO#' && str !== 'NULO' && str !== '#NE#';
 }
-
-const CARGOS_POR_ESCOPO: { [key: string]: string[] } = {
-  nacional: ['PRESIDENTE', 'VICE-PRESIDENTE'],
-  estadual: [
-    'DEPUTADO ESTADUAL',
-    'DEPUTADA ESTADUAL',
-    'DEPUTADO FEDERAL',
-    'DEPUTADA FEDERAL',
-    'GOVERNADOR',
-    'GOVERNADORA',
-    'VICE-GOVERNADOR',
-    'VICE-GOVERNADORA',
-    'SENADOR',
-    'SENADORA',
-  ],
-  municipal: ['PREFEITO', 'PREFEITA', 'VICE-PREFEITO', 'VICE-PREFEITA', 'VEREADOR', 'VEREADORA'],
-};
-
-const ITEMS_PER_PAGE = 10;
 
 function RankingContent() {
   const router = useRouter();
@@ -153,54 +134,15 @@ function RankingContent() {
   }, [selectedUf, selectedMunicipio]);
 
   const fetchRankingData = useCallback(async (currentPage: number, cargos: string[], targetHighlightId?: string) => {
-    const queryParams = new URLSearchParams();
-    queryParams.append('uf', selectedUf);
-    cargos.forEach(cargo => queryParams.append('cargos', cargo));
-    if (selectedMunicipio) {
-      queryParams.append('municipio', selectedMunicipio);
-    }
+    const queryParams = new URLSearchParams({ uf: selectedUf, pagina: String(currentPage) });
+    if (selectedMunicipio) queryParams.set('municipio', selectedMunicipio);
+    if (targetHighlightId) queryParams.set('destaque', targetHighlightId);
 
-    const response = await fetch(`${getVpsApiUrl()}/candidatos-filtrados?${queryParams.toString()}`);
-    if (!response.ok) {
-      throw new Error(`VPS candidatos respondeu HTTP ${response.status}`);
-    }
-
-    const perfilIdsVps: unknown = await response.json();
-    if (!Array.isArray(perfilIdsVps)) {
-      throw new Error('VPS candidatos retornou um formato inválido');
-    }
-    if (perfilIdsVps.length === 0) return { ranking: [], actualPage: 0, hasMore: false };
-
-      let actualPage = currentPage;
-      if (targetHighlightId && perfilIdsVps.includes(targetHighlightId)) {
-        const { data: allRankedIds, error: allRankedIdsError } = await supabase.rpc('get_ranking_publico', {
-          ids: perfilIdsVps,
-          limite: perfilIdsVps.length,
-          deslocamento: 0
-        });
-        if (allRankedIdsError) throw allRankedIdsError;
-
-        if (allRankedIds) {
-          const index = allRankedIds.findIndex((p: any) => p.id === targetHighlightId);
-          if (index !== -1) {
-            actualPage = Math.floor(index / ITEMS_PER_PAGE);
-
-          }
-        }
-      }
-
-      const from = actualPage * ITEMS_PER_PAGE;
-      const { data, error } = await supabase.rpc('get_ranking_publico', {
-        ids: perfilIdsVps,
-        limite: ITEMS_PER_PAGE,
-        deslocamento: from
-      });
-
-      if (error) throw error;
-      if (!data || data.length === 0) {
-        return { ranking: [], actualPage, hasMore: false };
-      }
-
+    const response = await fetch(`/api/ranking?${queryParams.toString()}`);
+    if (!response.ok) throw new Error(`Ranking respondeu HTTP ${response.status}`);
+    const { perfis: data, pagina: actualPage, temMais } = await response.json();
+    if (!Array.isArray(data)) throw new Error('Ranking retornou um formato inválido');
+    if (data.length === 0) return { ranking: [], actualPage, hasMore: false };
 
       const perfilIds = data.map((p: any) => p.id);
       const candidaturas = await fetchCandidaturasFromVPS(perfilIds, { throwOnError: true });
@@ -208,7 +150,7 @@ function RankingContent() {
       return {
         ranking: processCandidaturas(data, candidaturas, cargos),
         actualPage,
-        hasMore: from + data.length < perfilIdsVps.length,
+        hasMore: temMais,
       };
   }, [selectedUf, selectedMunicipio, processCandidaturas]);
 
@@ -427,7 +369,7 @@ function RankingContent() {
                 <div className="min-w-0 sm:col-start-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-300">
-                      {page * ITEMS_PER_PAGE + index + 1}º
+                      {page * RANKING_POR_PAGINA + index + 1}º
                     </span>
                     {cand.id === activeHighlightId && (
                       <span className="rounded-full bg-emerald-400 px-2 py-1 text-[10px] font-black uppercase text-slate-950">Destaque</span>

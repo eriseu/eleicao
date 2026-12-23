@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { registrarVoto } from '@/lib/banco';
 
 const COOKIE_NAME = 'duelos_concluidos';
 const MAX_DUELOS_POR_SESSAO = 150;
@@ -43,10 +43,9 @@ function chaveDoDuelo(firstId: string, secondId: string) {
 }
 
 export async function POST(request: Request) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const cookieSecret = process.env.DUELO_COOKIE_SECRET;
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!cookieSecret) {
     return NextResponse.json({ error: 'Serviço indisponível.' }, { status: 503 });
   }
 
@@ -69,7 +68,7 @@ export async function POST(request: Request) {
       .map((item) => item.trim())
       .find((item) => item.startsWith(`${COOKIE_NAME}=`))
       ?.slice(COOKIE_NAME.length + 1);
-    const duelosConcluidos = lerDuelos(rawCookie, serviceRoleKey);
+    const duelosConcluidos = lerDuelos(rawCookie, cookieSecret);
     const dueloAtual = chaveDoDuelo(vencedorId, perdedorId);
 
     if (duelosConcluidos.includes(dueloAtual)) {
@@ -79,23 +78,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { error } = await supabase.rpc('registrar_voto_seguro', {
-      vencedor_id: vencedorId,
-      perdedor_id: perdedorId,
-    });
-
-    if (error) {
-      console.error('Erro ao registrar escolha:', error.message);
+    try {
+      await registrarVoto(vencedorId, perdedorId);
+    } catch (error) {
+      console.error('Erro ao registrar escolha:', error instanceof Error ? error.message : error);
       return NextResponse.json({ error: 'Não foi possível concluir a escolha.' }, { status: 500 });
     }
 
     const updatedHistory = [...duelosConcluidos, dueloAtual].slice(-MAX_DUELOS_POR_SESSAO);
     const payload = Buffer.from(JSON.stringify(updatedHistory)).toString('base64url');
     const response = NextResponse.json({ success: true });
-    response.cookies.set(COOKIE_NAME, `${payload}.${assinatura(payload, serviceRoleKey)}`, {
+    response.cookies.set(COOKIE_NAME, `${payload}.${assinatura(payload, cookieSecret)}`, {
       httpOnly: true,
       sameSite: 'strict',
       secure: process.env.NODE_ENV === 'production',

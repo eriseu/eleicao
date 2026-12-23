@@ -1,7 +1,6 @@
-import { getVpsApiUrl } from '@/lib/vpsUrl';
 import { NextResponse } from 'next/server';
 import { fetchCandidaturasFromVPS } from '@/lib/vpsClient';
-import { supabase } from '@/lib/supabaseClient';
+import { buscarPerfil } from '@/lib/banco';
 import type { Candidatura } from '@/types';
 
 type Perfil = {
@@ -9,14 +8,11 @@ type Perfil = {
   nome_completo?: string | null;
   elo_score?: number | null;
   matches_count?: number | null;
+  genero?: string | null;
+  cor_raca?: string | null;
+  nome_social?: string | null;
+  idade?: number | null;
 };
-
-function asPerfil(value: unknown): Perfil | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const perfil = value as Perfil;
-  return typeof perfil.id === 'string' && perfil.id ? perfil : null;
-}
-
 
 export async function GET(
   request: Request,
@@ -48,34 +44,10 @@ export async function GET(
     let perfil: Perfil | null = null;
     let perfilUpstreamIndisponivel = false;
     try {
-      const perfilResponse = await fetch(`${getVpsApiUrl()}/perfis-candidatos?id=${encodeURIComponent(id)}`, {
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (perfilResponse.ok) {
-        const perfis = await perfilResponse.json();
-        perfil = Array.isArray(perfis) ? asPerfil(perfis[0]) : asPerfil(perfis);
-      } else if (perfilResponse.status !== 404) {
-        perfilUpstreamIndisponivel = true;
-      }
-    } catch {
+      perfil = await buscarPerfil(id);
+    } catch (error) {
       perfilUpstreamIndisponivel = true;
-      console.warn('Não foi possível buscar perfil diretamente, usando dados das candidaturas');
-    }
-
-    if (!perfil) {
-      const { data: perfilSupabase, error: perfilSupabaseError } = await supabase
-        .from('perfis_candidatos')
-        .select('id, nome_completo, elo_score, matches_count')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (perfilSupabaseError) {
-        perfilUpstreamIndisponivel = true;
-        console.warn('[Perfil] fallback Supabase indisponível:', perfilSupabaseError.message);
-      } else if (perfilSupabase) {
-        perfil = perfilSupabase;
-      }
+      console.warn('[Perfil] banco indisponível:', error instanceof Error ? error.message : error);
     }
 
     const candidaturaMaisRecente = candidaturasOrdenadas[0];
@@ -97,6 +69,10 @@ export async function GET(
       nome_completo: perfil?.nome_completo || candidaturaMaisRecente?.nome_urna || 'Candidato',
       elo_score: perfil?.elo_score ?? 1200,
       matches_count: perfil?.matches_count ?? 0,
+      genero: perfil?.genero ?? null,
+      cor_raca: perfil?.cor_raca ?? null,
+      nome_social: perfil?.nome_social ?? null,
+      idade: perfil?.idade ?? null,
       ano_eleicao: candidaturaMaisRecente?.ano_eleicao || null,
       nome_urna: candidaturaMaisRecente?.nome_urna || perfil?.nome_completo,
       sq_candidato: candidaturaMaisRecente?.sq_candidato || null,

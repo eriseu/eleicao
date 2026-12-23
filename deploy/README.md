@@ -51,3 +51,10 @@ os assets locais, incluindo avatar e imagem de compartilhamento, são copiados.
 
 Referências: https://docs.docker.com/build/building/multi-stage/ e
 https://nextjs.org/docs/app/api-reference/config/next-config-js/output
+
+## Banco no próprio servidor
+
+O site não usa mais o Supabase. As variáveis de servidor ficam em `.env.site`:
+SITE_DB_URL (papel restrito politica_site), DUELO_COOKIE_SECRET, R2_* e
+NEXT_SERVER_ACTIONS_ENCRYPTION_KEY. As instruções acima sobre chaves do Supabase
+valem só para versões antigas. SQL e passo a passo em `banco/`.

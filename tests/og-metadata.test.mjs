@@ -13,7 +13,7 @@ const mocks = {
   'next/server': 'export const NextResponse = Response;',
   'react/jsx-runtime': 'export const jsx = () => null; export const jsxs = jsx; export const Fragment = null;',
   'react': 'export const cache = fn => fn; export const Suspense = () => null;',
-  '@/lib/supabaseClient': `export const supabase = { from() { return { select() { return this }, eq() { return this }, async in(column, ids) { return {data: ids.map(id => ({id, nome_completo: id}))} }, async maybeSingle() { return {data: {id: 'test-id', nome_completo: 'Candidato Teste'}} } } } };`,
+  '@/lib/banco': `export async function buscarPerfil(id) { return { id, nome_completo: id === 'test-id' ? 'Candidato Teste' : id } }`,
   '@/lib/vpsClient': `export async function fetchCandidaturasFromVPS() { return [{perfil_id: 'test-id', nome_urna: 'Teste', ano_eleicao: 2024, uf: 'MT', municipio: 'Cuiabá'}] }`,
   '@/components/layout/BottomNav': empty,
   'next/script': empty,
@@ -21,7 +21,7 @@ const mocks = {
 };
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === './supabaseClient') specifier = '@/lib/supabaseClient';
+    if (specifier === './banco') specifier = '@/lib/banco';
     if (specifier === './vpsClient') specifier = '@/lib/vpsClient';
     if (mocks[specifier] || specifier.endsWith('Client') || specifier.endsWith('.css')) {
       return { url: 'data:text/javascript,' + encodeURIComponent(mocks[specifier] || empty), shortCircuit: true };
@@ -100,16 +100,15 @@ test('link curto de duelo usa a rota OG com os dois candidatos', async () => {
 // A rota deve manter o contexto da foto e ignorar respostas vazias de perfil.
 const { GET: getCandidateProfile } = await import('../src/app/api/candidato/[id]/route.ts');
 test('perfil preserva o ano da candidatura usado na URL da foto', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ id: 'test-id', nome_completo: 'Nome VPS' }));
   const response = await getCandidateProfile(new Request('https://example.com/api/candidato/test-id'), {
     params: Promise.resolve({ id: 'test-id' }),
   });
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.candidato.ano_eleicao, 2024);
-  assert.equal(body.candidato.nome_completo, 'Nome VPS');
+  assert.equal(body.candidato.nome_completo, 'Candidato Teste');
 });
-test('perfil vazio na VPS permite fallback para o Supabase', async (t) => {
+test('perfil vem do banco sem depender da API da VPS', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({}));
   const response = await getCandidateProfile(new Request('https://example.com/api/candidato/test-id'), {
     params: Promise.resolve({ id: 'test-id' }),

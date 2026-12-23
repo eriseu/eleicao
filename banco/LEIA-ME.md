@@ -1,8 +1,8 @@
 # Site usando o Postgres do VPS (sem Supabase)
 
-Cópia de trabalho a partir do commit 70d4a49, ramo local `banco-no-vps`. Nada publicado.
+Virada feita em 22/12/2026, 23:03 (-04). Votos pausados por cerca de 1 minuto. Originais em `/root/politica-troca-20261222`, no VPS; imagem anterior `antes-banco-vps`.
 
-Ordem da virada:
+Passos seguidos:
 1. Cópia de segurança de `tinder_politico`; bloquear `POST /api/duelo/votar` por alguns minutos.
 2. Atualizar `migracao.perfis_supabase` com os perfis que mudaram no Supabase depois de 22/12/2026 22:27 (-04). Conferir totais.
 3. `0-trocar-tabela.sql` (a tabela antiga vira `perfis_candidatos_antiga`) e `1-funcoes.sql`.
